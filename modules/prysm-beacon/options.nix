@@ -11,6 +11,12 @@
 
       inherit args;
 
+      dynamicUser = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Whether to use systemd's DynamicUser feature.";
+      };
+
       extraArgs = mkOption {
         type = types.listOf types.str;
         description = "Additional arguments to pass to Prysm Beacon Chain.";

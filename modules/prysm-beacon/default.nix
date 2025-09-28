@@ -16,6 +16,8 @@
     flatten
     mapAttrs'
     mapAttrsToList
+    mkDefault
+    mkForce
     mkIf
     mkMerge
     nameValuePair
@@ -117,6 +119,14 @@ in {
                 }
                 (mkIf (cfg.args.jwt-secret != null) {
                   LoadCredential = ["jwt-secret:${cfg.args.jwt-secret}"];
+                })
+                (mkIf (!cfg.dynamicUser) {
+                  DynamicUser = mkForce false;
+                  RemoveIPC = mkDefault true;
+                  PrivateTmp = mkDefault true;
+                  NoNewPrivileges = mkDefault "strict";
+                  RestrictSUIDSGID = mkDefault true;
+                  ProtectSystem = mkDefault true;
                 })
               ];
             })
