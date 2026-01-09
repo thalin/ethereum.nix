@@ -30,7 +30,6 @@ This project is developed entirely in [Nix Flakes](https://wiki.nixos.org/wiki/F
 <!-- `> ./bin/update-readme.sh` -->
 
 <!-- BEGIN mdsh -->
-
 #### ackee-blockchain.solidity-tools
 
 - **Description**: No description available
