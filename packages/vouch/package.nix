@@ -8,16 +8,16 @@
 }:
 buildGoModule rec {
   pname = "vouch";
-  version = "1.13.2";
+  version = "1.14.0-beta.2";
 
   src = fetchFromGitHub {
     owner = "attestantio";
     repo = pname;
     rev = "v${version}";
-    hash = "sha256-JPRR96dH+OwUXeOCwnqsvPjMdIElt0OlZEcfk5vcPJ4=";
+    hash = "sha256-EmjGRDyZJ2QmAVza+hijz95OjnJv6a0TCOn6m5mP6go=";
   };
 
-  vendorHash = "sha256-K6ljtqWpc2KyZ/TzyDkDA7RajrcoRcKO/36FIlITEuM=";
+  vendorHash = "sha256-mSl8fxHDQsJv03pwA3bWUFl0ZVbBOFGbHxWU164l4es=";
 
   proxyVendor = true;
 
