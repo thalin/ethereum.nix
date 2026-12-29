@@ -5,7 +5,7 @@
 This script handles the complex update process for nimbus which requires:
 1. Updating the main nimbus-eth2 source
 2. Extracting pinned Nim compiler dependency commits from submodules
-3. Updating nimble.nix, csources.nix, and checksums.nix with correct commits/hashes
+3. Updating nimble.nix, csources.nix, checksums.nix and nimony.nix with correct commits/hashes
 """
 
 import json
@@ -65,32 +65,35 @@ def get_file_content(owner: str, repo: str, ref: str, path: str) -> str:
 
 
 def extract_nim_commits(nim_ref: str) -> dict:
-    """Extract NimbleStableCommit and ChecksumsStableCommit from koch.nim."""
+    """Extract the Nimble, checksums and Nimony commits from koch.nim."""
     koch_content = get_file_content("nim-lang", "Nim", nim_ref, "koch.nim")
 
     nimble_match = re.search(r'NimbleStableCommit = "([a-f0-9]+)"', koch_content)
     checksums_match = re.search(r'ChecksumsStableCommit = "([a-f0-9]+)"', koch_content)
+    nimony_match = re.search(r'NimonyStableCommit = "([a-f0-9]+)"', koch_content)
 
-    if not nimble_match or not checksums_match:
+    if not nimble_match or not checksums_match or not nimony_match:
         raise ValueError("Could not extract commits from koch.nim")
 
     return {
         "nimble": nimble_match.group(1),
         "checksums": checksums_match.group(1),
+        "nimony": nimony_match.group(1),
     }
 
 
-def extract_csources_commit(nim_ref: str) -> str:
-    """Extract nim_csourcesHash from build_config.txt."""
+def extract_csources(nim_ref: str) -> tuple[str, str]:
+    """Extract the csources repo name and commit from build_config.txt."""
     config_content = get_file_content(
         "nim-lang", "Nim", nim_ref, "config/build_config.txt"
     )
 
-    match = re.search(r"nim_csourcesHash=([a-f0-9]+)", config_content)
-    if not match:
-        raise ValueError("Could not extract csources hash from build_config.txt")
+    repo_match = re.search(r"nim_csourcesDir=(csources_v\d+)", config_content)
+    commit_match = re.search(r"nim_csourcesHash=([a-f0-9]+)", config_content)
+    if not repo_match or not commit_match:
+        raise ValueError("Could not extract csources pin from build_config.txt")
 
-    return match.group(1)
+    return repo_match.group(1), commit_match.group(1)
 
 
 def prefetch_github(
@@ -121,6 +124,10 @@ def update_nix_file(path: Path, updates: dict) -> None:
             content = re.sub(r'rev = "[^"]+";', f'rev = "{value}";', content)
         elif key == "hash":
             content = re.sub(r'hash = "[^"]+";', f'hash = "{value}";', content)
+        elif key == "repo":
+            content = re.sub(r'repo = "[^"]+";', f'repo = "{value}";', content)
+        elif key == "csources_dir":
+            content = re.sub(r"\bcsources_v\d+\b", value, content)
         elif key == "version":
             content = re.sub(r'version = "[^"]+";', f'version = "{value}";', content)
     path.write_text(content)
@@ -153,10 +160,11 @@ def main() -> None:
     # Step 3: Extract pinned commits from Nim repo
     print("Extracting Nim dependency commits...")
     nim_commits = extract_nim_commits(nim_commit)
-    csources_commit = extract_csources_commit(nim_commit)
+    csources_repo, csources_commit = extract_csources(nim_commit)
     print(f"  nimble: {nim_commits['nimble'][:8]}")
     print(f"  checksums: {nim_commits['checksums'][:8]}")
-    print(f"  csources: {csources_commit[:8]}")
+    print(f"  nimony: {nim_commits['nimony'][:8]}")
+    print(f"  {csources_repo}: {csources_commit[:8]}")
 
     # Step 4: Prefetch all sources and get hashes
     print("Prefetching sources (this may take a while)...")
@@ -175,8 +183,12 @@ def main() -> None:
     checksums_hash = prefetch_github("nim-lang", "checksums", nim_commits["checksums"])
     print(f"    hash: {checksums_hash[:20]}...")
 
-    print("  Fetching csources_v3...")
-    csources_hash = prefetch_github("nim-lang", "csources_v3", csources_commit)
+    print("  Fetching nimony...")
+    nimony_hash = prefetch_github("nim-lang", "nimony", nim_commits["nimony"])
+    print(f"    hash: {nimony_hash[:20]}...")
+
+    print(f"  Fetching {csources_repo}...")
+    csources_hash = prefetch_github("nim-lang", csources_repo, csources_commit)
     print(f"    hash: {csources_hash[:20]}...")
 
     # Step 5: Update all .nix files
@@ -187,6 +199,7 @@ def main() -> None:
         {
             "version": latest_version,
             "hash": nimbus_hash,
+            "csources_dir": csources_repo,
         },
     )
     print("  Updated package.nix")
@@ -210,8 +223,18 @@ def main() -> None:
     print("  Updated checksums.nix")
 
     update_nix_file(
+        SCRIPT_DIR / "nimony.nix",
+        {
+            "rev": nim_commits["nimony"],
+            "hash": nimony_hash,
+        },
+    )
+    print("  Updated nimony.nix")
+
+    update_nix_file(
         SCRIPT_DIR / "csources.nix",
         {
+            "repo": csources_repo,
             "rev": csources_commit,
             "hash": csources_hash,
         },

@@ -10,12 +10,12 @@
   versionCheckHook,
 }:
 let
-  version = "26.12.0";
+  version = "26.12.1";
   src = fetchFromGitHub {
     owner = "status-im";
     repo = "nimbus-eth2";
     rev = "v${version}";
-    hash = "sha256-8l5v6fVjkNBKDaRIFYMSAqQR6277G0WW2X3uaIXFFDs=";
+    hash = "sha256-7Vf3fumAbPDKwqkiqUjaQZiGDDBXAKp3yom5NThao8o=";
     fetchSubmodules = true;
   };
   targets = [
@@ -82,7 +82,8 @@ stdenv.mkDerivation rec {
     mkdir dist
     cp -r --no-preserve=mode ${callPackage ./nimble.nix { }}    dist/nimble
     cp -r --no-preserve=mode ${callPackage ./checksums.nix { }} dist/checksums
-    cp -r --no-preserve=mode ${callPackage ./csources.nix { }}  csources_v3
+    cp -r --no-preserve=mode ${callPackage ./nimony.nix { }} dist/nimony
+    cp -r --no-preserve=mode ${callPackage ./csources.nix { }}  csources_v4
     popd
   '';
 
